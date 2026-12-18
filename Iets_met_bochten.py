@@ -4,12 +4,12 @@ import matplotlib.pyplot as plt
 g = 9.81
 
 hoek_bocht = 180.0
-hoogteverschil = 5.0
+hoogteverschil = 3.0
 aanloop = 10
 w0 = 15.0
 h = 0.01
 max_g = 5.0
-stralen = np.linspace(3, 8, 6)
+stralen = np.linspace(4.7, 5.7, 6)
 kantelingen = np.linspace(0, 1, 11)
 
 def functie(p):
@@ -30,7 +30,7 @@ class Bocht:
         self.grid = np.linspace(self.begin, self.eind, 20001)
         self.positie_berekenen()
         
-    def richting(self,lamb):
+    def richting(self, lamb):
         s, ds, _ = functie(lamb / self.lengte)
         psi = self.hoek * s
         dpsi = self.hoek * ds / self.lengte
@@ -126,36 +126,86 @@ def resultaten_berekenen():
         resultaten[straal] = (verticale_g, zijwaartse_g)
     return resultaten
 
+
 def grafieken_maken(resultaten):
-    #verticale g-krachten
-    plt.figure(figsize=(9, 6))
-    for straal in stralen:
-        verticale_g, zijwaartse_g = resultaten[straal]
-        plt.plot(kantelingen, verticale_g,
-                 marker="o",
-                 label=f"Straal {straal:.1f} m")
-    plt.xlabel("Kantelfactor")
-    plt.ylabel("Maximale verticale g-kracht")
-    plt.title("Verticale g-kracht per bochtradius")
-    plt.legend()
-    plt.grid()
+    #3D-grafiek van alle bochten
+    kleuren = plt.cm.tab10(np.linspace(0, 1, len(stralen)))
+    fig = plt.figure(figsize=(10, 7))
+    ax = fig.add_subplot(111, projection="3d")
+    for i, straal in enumerate(stralen):
+        voorbeeld = Bocht(straal, 0.5)
+        lamb = np.linspace(voorbeeld.begin, voorbeeld.eind, 1000)
+        r, _, _ = voorbeeld.functions(lamb)
+        ax.plot(r[0], r[2], r[1], color=kleuren[i], label=f"Straal {straal:.1f} m")
+    ax.set_xlabel("X (m)")
+    ax.set_ylabel("Z (m)")
+    ax.set_zlabel("Hoogte (m)")
+    ax.set_title("3D-vergelijking van de achtbaanbochten")
+    ax.legend()
+    ax.view_init(elev=35, azim=120)
     plt.tight_layout()
     plt.show()
-    #zijwaartse g-krachten
-    plt.figure(figsize=(9, 6))
-    for straal in stralen:
-        verticale_g, zijwaartse_g = resultaten[straal]
-        plt.plot(kantelingen, zijwaartse_g,
-                 marker="o",
-                 label=f"Straal {straal:.1f} m")
-    plt.xlabel("Kantelfactor")
-    plt.ylabel("Maximale zijwaartse g-kracht")
-    plt.title("Zijwaartse g-kracht per bochtradius")
-    plt.legend()
-    plt.grid()
+
+    #Bovenaanzicht van alle bochten
+    fig, ax = plt.subplots(figsize=(9, 7))
+    for i, straal in enumerate(stralen):
+        voorbeeld = Bocht(straal, 0.5)
+        lamb = np.linspace(voorbeeld.begin, voorbeeld.eind, 1000)
+        r, _, _ = voorbeeld.functions(lamb)
+        ax.plot(r[0], r[2], color=kleuren[i], label=f"Straal {straal:.1f} m")
+    ax.set_xlabel("X (m)")
+    ax.set_ylabel("Z (m)")
+    ax.set_title("Bovenaanzicht van de achtbaan")
+    ax.axis("equal")
+    ax.grid()
+    ax.legend()
+    plt.tight_layout()
+    plt.show()
+    
+    #Verticale en horizontale g-krachten
+    fig, ax = plt.subplots(figsize=(11, 7))
+    for i, straal in enumerate(stralen):
+        verticale_g, horizontale_g = resultaten[straal]
+        ax.plot(kantelingen, verticale_g, color=kleuren[i], marker="o", label=f"Verticaal, straal {straal:.1f} m")
+        ax.plot(kantelingen, horizontale_g, color=kleuren[i], marker="s", linestyle="--", label=f"Horizontaal, straal {straal:.1f} m")
+    ax.axhline(max_g, color="red", linestyle=":", label=f"Limiet ({max_g} g)")
+    ax.set_xlabel("Kantelfactor")
+    ax.set_ylabel("Maximale g-kracht")
+    ax.set_title("Verticale en horizontale g-krachten per bochtradius")
+    ax.grid()
+    ax.legend()
+    plt.tight_layout()
+    plt.show()
+
+    #Totale g-kracht met Pythagoras
+    fig, ax = plt.subplots(figsize=(11, 7))
+    for i, straal in enumerate(stralen):
+        verticale_g, horizontale_g = resultaten[straal]
+        totale_g = np.sqrt(np.array(verticale_g)**2 + np.array(horizontale_g)**2)
+        ax.plot(kantelingen, totale_g, color=kleuren[i], marker="o", label=f"Straal {straal:.1f} m")
+    ax.axhline(max_g, color="red", linestyle=":", label=f"Limiet ({max_g} g)")
+    ax.set_xlabel("Kantelfactor")
+    ax.set_ylabel("Maximale gecombineerde g-kracht")
+    ax.set_title("Gecombineerde g-kracht per bochtradius")
+    ax.grid()
+    ax.legend()
     plt.tight_layout()
     plt.show()
 
 resultaten = resultaten_berekenen()
 grafieken_maken(resultaten)
+print("\nBeste kanteling per straal:")
+for straal in stralen:
+    verticale_g, horizontale_g = resultaten[straal]
+    totale_g = np.sqrt(np.array(verticale_g)**2 + np.array(horizontale_g)**2)
+    geldig = np.where(totale_g <= max_g)[0]
+    if len(geldig) > 0:
+        beste_i = geldig[np.argmax(totale_g[geldig])]
+        print(f"Straal {straal:.1f} m: kanteling = {kantelingen[beste_i]:.2f}, totale g-kracht = {totale_g[beste_i]:.2f} g")
+    else:
+        print(f"Straal {straal:.1f} m: geen kanteling onder de limiet.")
+
+
+
+
 
